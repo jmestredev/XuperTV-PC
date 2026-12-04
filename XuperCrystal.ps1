@@ -52,10 +52,8 @@ if (-not (Test-Path (Join-Path $avdDir "config.ini"))) {
 $state = (Adb get-state 2>$null)
 if ($state -ne "device") {
     Write-Host "Arrancando Xuper Crystal PC..."
-    Start-Process -FilePath $emu -ArgumentList @(
-        "-avd", $avd, "-gpu", "host", "-no-boot-anim",
-        "-netdelay", "none", "-netspeed", "full"
-    ) -WorkingDirectory (Split-Path $emu) | Out-Null
+    $emuArgs = @("-avd", $avd, "-gpu", "host", "-no-boot-anim", "-dns-server", "1.1.1.1,8.8.8.8", "-netdelay", "none", "-netspeed", "full")
+    Start-Process -FilePath $emu -ArgumentList $emuArgs -WorkingDirectory (Split-Path $emu) | Out-Null
 }
 
 # --- 3. Esperar adb ---
@@ -102,8 +100,29 @@ while ($sw.Elapsed.TotalSeconds -lt 180) {
     Start-Sleep -Seconds 1
 }
 
-# --- 5.5. VPN (la app necesita salir por Canada) ---
-$vpnUp = (Adb shell "ip addr show tun0 2>/dev/null | grep -c 'inet '" 2>$null)
+# --- 5.5. Pantalla completa dentro de Android + VPN automatica al arrancar ---
+Adb root | Out-Null
+Start-Sleep -Seconds 2
+Adb wait-for-device
+# Oculta la barra de estado/navegacion (inmersivo real)
+Adb shell "settings put global policy_control immersive.full=*" | Out-Null
+# VPN siempre activa: Android arranca Windscribe solo, sin tocar nada
+Adb shell "settings put secure always_on_vpn_app com.windscribe.vpn" | Out-Null
+Adb shell "settings put secure always_on_vpn_lockdown 0" | Out-Null
+
+# Esperar a que la VPN levante sola (always-on)
+$sw = [Diagnostics.Stopwatch]::StartNew()
+$vpnUp = "0"
+while ($sw.Elapsed.TotalSeconds -lt 45) {
+    $vpnUp = (Adb shell "ip addr show tun0 2>/dev/null | grep -c 'inet '" 2>$null)
+    if ($vpnUp -and $vpnUp.Trim() -ne "0") { break }
+    # Empujar a Windscribe a iniciar (por si el always-on no disparo todavia)
+    if ($sw.Elapsed.TotalSeconds -gt 15 -and $sw.Elapsed.TotalSeconds -lt 18) {
+        Adb shell "monkey -p com.windscribe.vpn -c android.intent.category.LAUNCHER 1" | Out-Null
+    }
+    Start-Sleep -Seconds 2
+}
+
 if (-not $vpnUp -or $vpnUp.Trim() -eq "0") {
     $hasVpn = (Adb shell "pm path com.windscribe.vpn" 2>$null)
     if ($hasVpn) {
@@ -112,7 +131,7 @@ if (-not $vpnUp -or $vpnUp.Trim() -eq "0") {
         try {
             Add-Type -AssemblyName System.Windows.Forms
             [System.Windows.Forms.MessageBox]::Show(
-                "Xuper necesita la VPN en Canada.`n`nSe abrio Windscribe en el emulador: inicia sesion (si hace falta), elegi Canada y conecta.`n`nDespues volve a abrir Xuper Crystal PC.",
+                "La VPN no se conecto sola.`n`nEn el emulador, abri Windscribe, elegi Canada y conecta.`n`nDespues volve a abrir Xuper Crystal PC.",
                 "XuperTV PC") | Out-Null
         } catch { }
         exit 0
@@ -132,17 +151,35 @@ if ($Reinstall -or -not $installed) {
 # --- 7. Abrir la app ---
 Adb shell "am start -n $pkg/$act" | Out-Host
 
-# --- 8. Pantalla completa (F11) ---
+# --- 8. Pantalla completa real (ventana del emulador sin bordes, a pantalla completa) ---
 if (-not $Windowed) {
     Start-Sleep -Seconds 2
     try {
-        Add-Type -AssemblyName Microsoft.VisualBasic, System.Windows.Forms
+        Add-Type -AssemblyName System.Windows.Forms
+        Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+public class WinFull {
+    [DllImport("user32.dll")] public static extern IntPtr GetWindowLong(IntPtr hWnd, int nIndex);
+    [DllImport("user32.dll")] public static extern IntPtr SetWindowLong(IntPtr hWnd, int nIndex, IntPtr dwNewLong);
+    [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
+    public static void Go(IntPtr h, int w, int hgt) {
+        long style = GetWindowLong(h, -16).ToInt64();
+        style &= ~0x00C00000L; // WS_CAPTION
+        style &= ~0x00040000L; // WS_THICKFRAME
+        style &= ~0x00080000L; // WS_SYSMENU
+        style &= ~0x00020000L; // WS_MINIMIZEBOX
+        style &= ~0x00010000L; // WS_MAXIMIZEBOX
+        SetWindowLong(h, -16, new IntPtr(style));
+        SetWindowPos(h, IntPtr.Zero, 0, 0, w, hgt, 0x0020 | 0x0040 | 0x0004);
+    }
+}
+"@
         $p = Get-Process qemu-system-x86_64 -ErrorAction SilentlyContinue |
              Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
         if ($p) {
-            [Microsoft.VisualBasic.Interaction]::AppActivate($p.Id) | Out-Null
-            Start-Sleep -Milliseconds 400
-            [System.Windows.Forms.SendKeys]::SendWait("{F11}")
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            [WinFull]::Go($p.MainWindowHandle, $b.Width, $b.Height)
         }
     } catch { }
 }

@@ -30,9 +30,11 @@ Ejecuta el APK **Xuper Crystal Mod** (`com.xuper.crystaljnc`) en Windows 10/11, 
    powershell -ExecutionPolicy Bypass -File .\tools\install_vpn.ps1
    ```
 
-   Después, en la ventana del emulador: abrí **Windscribe**, iniciá sesión, elegí **Canadá** y conectá.
+   Después, en la ventana del emulador: abrí **Windscribe**, iniciá sesión, elegí **Canadá** y conectá **una vez**.
+   A partir de ahí el lanzador la deja en **always-on**: se conecta sola cada vez que arranca el emulador.
 
 4. Abrí el acceso directo **Xuper Crystal PC** del Escritorio (o `Abrir Xuper Crystal PC.cmd`).
+   Arranca en **pantalla completa sin bordes** automáticamente.
 
 ## Controles
 
@@ -40,9 +42,9 @@ Ejecuta el APK **Xuper Crystal Mod** (`com.xuper.crystaljnc`) en Windows 10/11, 
 |---|---|
 | Tocar / elegir | **Clic izquierdo** |
 | Volver atrás | **Esc** / **Backspace** |
-| Pantalla completa | **F11** |
 | Volumen | **Ctrl + ↑ / Ctrl + ↓** |
 | Escribir (buscador, login) | Teclado normal |
+| Salir de pantalla completa | **Win + D** (o `Alt + F4` para cerrar) |
 
 ## Cómo funciona
 
