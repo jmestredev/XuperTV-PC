@@ -65,6 +65,24 @@ while ($sw.Elapsed.TotalSeconds -lt 120) {
 }
 if ($state -ne "device") { Fail "El emulador no arranco. Revisa la virtualizacion (WHPX)." }
 
+# --- 3.5. Puente de teclado: Esc / Backspace -> boton Atras de Android ---
+$qemu = $null
+$sw = [Diagnostics.Stopwatch]::StartNew()
+while ($sw.Elapsed.TotalSeconds -lt 30 -and -not $qemu) {
+    $qemu = Get-Process qemu-system-x86_64 -ErrorAction SilentlyContinue |
+            Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+    if (-not $qemu) { Start-Sleep -Milliseconds 500 }
+}
+if ($qemu) {
+    Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" -ErrorAction SilentlyContinue |
+        Where-Object { $_.CommandLine -like "*backkey.ps1*" } |
+        ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    Start-Process powershell.exe -WindowStyle Hidden -ArgumentList @(
+        "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden",
+        "-File", (Join-Path $root "tools\backkey.ps1"), "-EmulatorPid", $qemu.Id
+    ) -WindowStyle Hidden
+}
+
 # --- 4. Perfil TV (una vez por arranque de Android) ---
 $feat = (Adb shell "pm list features 2>/dev/null | grep -c 'android.hardware.type.television'" 2>$null)
 if (-not $feat -or $feat.Trim() -ne "1") {
