@@ -102,6 +102,25 @@ while ($sw.Elapsed.TotalSeconds -lt 180) {
     Start-Sleep -Seconds 1
 }
 
+# --- 5.5. VPN (la app necesita salir por Canada) ---
+$vpnUp = (Adb shell "ip addr show tun0 2>/dev/null | grep -c 'inet '" 2>$null)
+if (-not $vpnUp -or $vpnUp.Trim() -eq "0") {
+    $hasVpn = (Adb shell "pm path com.windscribe.vpn" 2>$null)
+    if ($hasVpn) {
+        Write-Host "VPN no activa: abriendo Windscribe en el emulador..."
+        Adb shell "monkey -p com.windscribe.vpn -c android.intent.category.LAUNCHER 1" | Out-Null
+        try {
+            Add-Type -AssemblyName System.Windows.Forms
+            [System.Windows.Forms.MessageBox]::Show(
+                "Xuper necesita la VPN en Canada.`n`nSe abrio Windscribe en el emulador: inicia sesion (si hace falta), elegi Canada y conecta.`n`nDespues volve a abrir Xuper Crystal PC.",
+                "XuperTV PC") | Out-Null
+        } catch { }
+        exit 0
+    } else {
+        Write-Host "AVISO: Windscribe no esta instalado en el emulador. Ejecuta tools\install_vpn.ps1"
+    }
+}
+
 # --- 6. Instalar el APK si no esta ---
 $installed = (Adb shell pm path $pkg 2>$null)
 if ($Reinstall -or -not $installed) {
