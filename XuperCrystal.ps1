@@ -77,7 +77,7 @@ if ($qemu) {
     Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" -ErrorAction SilentlyContinue |
         Where-Object { $_.CommandLine -like "*backkey.ps1*" } |
         ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
-    Start-Process powershell.exe -WindowStyle Hidden -ArgumentList @(
+    Start-Process powershell.exe -ArgumentList @(
         "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden",
         "-File", (Join-Path $root "tools\backkey.ps1"), "-EmulatorPid", $qemu.Id
     ) -WindowStyle Hidden
