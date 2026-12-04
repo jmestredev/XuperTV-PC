@@ -1,0 +1,21 @@
+# APK de terceros (no redistribuir)
+app/*.apk
+tools/*.apk
+
+# Registros y capturas locales
+logs/
+screenshots/
+*.log
+*.png
+!icon.png
+*.pcap
+
+# Herramientas descargadas / temporales
+tools/jre/
+tools/apktool.jar
+tools/*.zip
+tools/cmdtmp/
+decoded/
+
+# SDK / emulador (viven fuera del repo)
+sdk/
